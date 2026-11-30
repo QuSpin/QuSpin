@@ -2,6 +2,7 @@
 
 
 # need linear algebra packages
+import scipy.special as _special
 import scipy.sparse as _sp
 import numpy as _np
 
@@ -159,7 +160,7 @@ def KL_div(p1, p2):
             "Expecting the probability distributions 'p1' and 'p2' to have linear dimension!"
         )
 
-    if _np.any(p1 <= 0.0) or _np.any(p2 <= 0.0):
+    if _np.any(p1 < 0.0) or _np.any(p2 < 0.0):
         raise TypeError(
             "Expecting all entries of the probability distributions 'p1' and 'p2' to be non-negative!"
         )
@@ -170,14 +171,7 @@ def KL_div(p1, p2):
     if abs(sum(p2) - 1.0) > 1e-13:
         raise ValueError("Expecting 'p2' to be normalised!")
 
-    if _np.any(p1 == 0.0):
-
-        inds = _np.where(p1 == 0)
-
-        p1 = _np.delete(p1, inds)
-        p2 = _np.delete(p2, inds)
-
-    return _np.multiply(p1, _np.log(_np.divide(p1, p2))).sum()
+    return _special.rel_entr(p1, p2).sum()
 
 
 def mean_level_spacing(E, verbose=True):
