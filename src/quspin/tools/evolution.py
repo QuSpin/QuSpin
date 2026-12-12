@@ -357,10 +357,11 @@ def _cmplx_f(t, y, f, f_params):
 
 
 def _format_output(y, complex_valued, stack_state, imag_time, n, shape0):
-    Ns = shape0[0]
     if stack_state:
-        yout = y[:Ns].astype(_np.complex128).reshape(shape0)
-        yout[...] += 1j * y[Ns:].reshape(shape0)
+        # The ODE solver stores all real entries, then all imaginary entries.
+        split = y.size // 2
+        yout = y[:split].astype(_np.complex128).reshape(shape0)
+        yout[...] += 1j * y[split:].reshape(shape0)
     elif complex_valued:
         yout = y.view(_np.complex128).reshape(shape0)
     else:
