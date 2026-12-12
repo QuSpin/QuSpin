@@ -1467,7 +1467,7 @@ class hamiltonian(object):
                 Hd, V[: self._Ns], out=V_out[self._Ns :], a=-ft, overwrite_out=False
             )  # V_dot[self._Ns:] += -func(time)*Hd.dot(V[:self._Ns])
 
-        return V_out
+        return V_out.ravel()
 
     def __SO(self, time, V, V_out):
         """
