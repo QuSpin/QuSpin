@@ -460,23 +460,20 @@ class lattice_basis(basis):
                 state = state.reshape((-1, 1))
 
             sparse = True  # set sparse flag to True
-            if state.shape[1] == 1:
-                # calls _partial_trace
-                p, rdm_A, rdm_B = self._p_pure_sparse(
-                    state,
-                    sub_sys_A,
-                    return_rdm=return_rdm,
-                    sparse_diag=sparse_diag,
-                    maxiter=maxiter,
-                )
-            else:
-                if state.shape[0] != state.shape[1] or enforce_pure:
-                    # calls _partial_trace
-                    p, rdm_A, rdm_B = self._p_pure_sparse(
-                        state, sub_sys_A, return_rdm=return_rdm
-                    )
-                else:
-                    raise ValueError("Expecting a dense array for mixed states.")
+            if (
+                state.shape[1] == state.shape[0]
+                and state.shape[1] != 1
+                and not enforce_pure
+            ):
+                raise ValueError("Expecting a dense array for mixed states.")
+
+            p, rdm_A, rdm_B = self._p_pure_sparse(
+                state,
+                sub_sys_A,
+                return_rdm=return_rdm,
+                sparse_diag=sparse_diag,
+                maxiter=maxiter,
+            )
 
         else:
             if state.ndim == 1:
@@ -642,7 +639,9 @@ class lattice_basis(basis):
             else:
                 rdm = rdm_B
 
-        if sparse_diag and rdm.shape[0] > 16:
+        # A batch is an array of sparse matrices, so its length counts states.
+        matrix = rdm if _sp.issparse(rdm) else rdm[0]
+        if sparse_diag and matrix.shape[0] > 16:
 
             def get_p_patchy(rdm):
                 n = rdm.shape[0]

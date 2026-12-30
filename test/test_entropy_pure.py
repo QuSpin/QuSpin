@@ -1,8 +1,46 @@
+from quspin.basis import spin_basis_1d
 from quspin.operators import hamiltonian
 from quspin.tools.measurements import _ent_entropy
 import numpy as np
 import scipy.sparse as sp
 import scipy.linalg as spla
+
+
+def test_sparse_entropy_batch_size():
+    # Seventeen states, but the one-site reduced matrices are only 2 by 2.
+    basis = spin_basis_1d(5)
+    rng = np.random.default_rng(42)
+    states = rng.normal(size=(32, 17)) + 1j * rng.normal(size=(32, 17))
+    states /= np.linalg.norm(states, axis=0)
+    expected = basis.ent_entropy(states, sub_sys_A=[0])["Sent_A"]
+    for sparse_diag in (True, False):
+        result = basis.ent_entropy(
+            sp.csr_matrix(states), sub_sys_A=[0], sparse_diag=sparse_diag
+        )
+        np.testing.assert_allclose(result["Sent_A"], expected)
+
+
+def test_sparse_entropy_batch_solver_options(monkeypatch):
+    # Two states with 32 by 32 reduced matrices should honor sparse_diag and maxiter.
+    import quspin.basis.lattice as lattice
+
+    basis = spin_basis_1d(10)
+    states = np.random.default_rng(42).normal(size=(1024, 2))
+    states /= np.linalg.norm(states, axis=0)
+    calls = []
+    eigsh = lattice.eigsh
+
+    def record(matrix, **kwargs):
+        calls.append((matrix.shape, kwargs["maxiter"]))
+        return eigsh(matrix, **kwargs)
+
+    monkeypatch.setattr(lattice, "eigsh", record)
+    states = sp.csr_matrix(states)
+    dense = basis.ent_entropy(states, sparse_diag=False)
+    assert not calls
+    sparse = basis.ent_entropy(states, sparse_diag=True, maxiter=500)
+    assert calls and all(call == ((32, 32), 500) for call in calls)
+    np.testing.assert_allclose(sparse["Sent_A"], dense["Sent_A"])
 
 
 def test():
